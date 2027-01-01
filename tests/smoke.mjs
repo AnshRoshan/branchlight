@@ -13,7 +13,7 @@ r=await req('/api/ingest/raw',{method:'POST',key,body:readFileSync('tests/fixtur
 r=await req('/api/workspace?action=runs&projectId='+projectId,{cookie:owner});assert.equal(r.data.runs.length,2);const a=r.data.runs.find(x=>x.traceId==='smoke-trace-a'),b=r.data.runs.find(x=>x.traceId==='smoke-trace-b');assert.equal(b.dneCount,1);evidence.push({journey:'runs list',status:r.status,response:{count:r.data.runs.length,unpaired:b.dneCount,taskHashesMatch:a.taskHash===b.taskHash}});
 r=await req('/api/workspace?action=run&id='+b.id,{cookie:owner});assert.equal(r.data.analysis.missing[0].toolName,'refund_status');assert.equal(r.data.spans[0].attributes['future.semconv.key'],'preserved');evidence.push({journey:'trace and raw attribute',status:r.status,response:{spans:r.data.spans.length,missing:r.data.analysis.missing.length,unknownAttribute:r.data.spans[0].attributes['future.semconv.key']}});
 r=await req(`/api/workspace?action=diff&a=${a.id}&b=${b.id}`,{cookie:owner});assert.equal(r.status,200);assert.ok(r.data.differences.some(x=>x.type==='model changed'));assert.ok(r.data.differences.some(x=>x.type==='dne added'));evidence.push({journey:'same-task diff',status:r.status,response:{types:r.data.differences.map(x=>x.type)}});
-r=await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'allowlist',projectId,tool:'refund_status'}});assert.equal(r.status,200);r=await req('/api/workspace?action=run&id='+b.id,{cookie:owner});assert.equal(r.data.analysis.missing.length,0);evidence.push({journey:'auditable suppression',status:r.status,response:{verdict:r.data.analysis.calls[0].verdict}});
+r=await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'allowlist',projectId,tool:'refund_status'}});assert.equal(r.status,200);r=await req('/api/workspace?action=run&id='+b.id,{cookie:owner});assert.equal(r.data.analysis.missing.length,0);assert.equal(r.data.analysis.calls[0].verdict,'suppressed');evidence.push({journey:'auditable suppression',status:r.status,response:{verdict:r.data.analysis.calls[0].verdict}});
 r=await req('/api/workspace?action=export&id='+b.id,{cookie:owner});assert.equal(r.status,200);evidence.push({journey:'export',status:r.status,response:{spans:r.data.spans.length}});
 r=await req('/api/ingest/raw',{method:'POST',key,body:'not-json',raw:true});assert.equal(r.status,400);evidence.push({journey:'invalid payload',status:r.status,response:r.data});
 r=await req('/api/ingest/raw',{method:'POST',key,body:'x'.repeat(1048577),raw:true});assert.equal(r.status,413);evidence.push({journey:'oversized upload',status:r.status,response:r.data});
@@ -24,5 +24,39 @@ r=await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'deleteRun
 const otlp={resourceSpans:[{scopeSpans:[{spans:[{traceId:'otlp-'+stamp,spanId:'span1',name:'chat',attributes:[{key:'gen_ai.operation.name',value:{stringValue:'chat'}},{key:'gen_ai.output.messages',value:{stringValue:JSON.stringify([{tool_calls:[{id:'c1',function:{name:'search',arguments:'{}'}}]}])}}]}]}]}]};
 r=await req('/api/ingest/otlp',{method:'POST',key: (await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'rotate',projectId}})).data.key,body:otlp});assert.equal(r.status,201);const second={resourceSpans:[{scopeSpans:[{spans:[{traceId:'otlp-'+stamp,spanId:'span2',parentSpanId:'span1',name:'execute_tool other',attributes:[{key:'gen_ai.operation.name',value:{stringValue:'execute_tool'}},{key:'gen_ai.tool.name',value:{stringValue:'other'}}]}]}]}]};
 r=await req('/api/ingest/otlp',{method:'POST',key:(await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'rotate',projectId}})).data.key,body:second});assert.equal(r.status,200);const list=await req('/api/workspace?action=runs&projectId='+projectId,{cookie:owner});const pending=list.data.runs.find(x=>x.traceId==='otlp-'+stamp);assert.equal(pending.nodeCount,2);assert.equal(pending.dneCount,0);r=await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'finalize',projectId,id:pending.id}});assert.equal(r.status,200);const final=await req('/api/workspace?action=run&id='+pending.id,{cookie:owner});assert.equal(final.data.analysis.missing.length,1);evidence.push({journey:'OTLP pending to finalized',status:r.status,response:{before:0,after:final.data.analysis.missing.length}});
+// Same-task synthetic evidence, exercised only against an explicitly started
+// local disposable instance. A failed observed tool is not a missing tool.
+const freshKey=(await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'rotate',projectId}})).data.key;
+const evidenceTask='Inspect fictional order record';
+const observedId='observed-failure-'+stamp, incompleteId='incomplete-'+stamp;
+const callOutput={tool_calls:[{id:'test-call',function:{name:'synthetic_tool',arguments:'{}'}}]};
+r=await req('/api/ingest/raw',{method:'POST',key:freshKey,body:{traceId:observedId,input:evidenceTask,steps:[
+{ id:'declare',name:'chat',operation:'chat',output:callOutput },
+{ id:'attempt',name:'execute_tool synthetic_tool',operation:'execute_tool',toolName:'synthetic_tool',callId:'test-call',status:'error' }
+]}});
+assert.equal(r.status,201);
+r=await req('/api/ingest/otlp',{method:'POST',key:freshKey,body:{resourceSpans:[{scopeSpans:[{spans:[{
+traceId:incompleteId,spanId:'declare',name:'chat',attributes:[
+{key:'input',value:{stringValue:evidenceTask}},
+{key:'gen_ai.operation.name',value:{stringValue:'chat'}},
+{key:'gen_ai.output.messages',value:{stringValue:JSON.stringify(callOutput)}}
+]
+}]}]}]}});
+assert.equal(r.status,201);
+const currentRuns=(await req('/api/workspace?action=runs&projectId='+projectId,{cookie:owner})).data.runs;
+const observed=currentRuns.find(x=>x.traceId===observedId),incomplete=currentRuns.find(x=>x.traceId===incompleteId);
+assert.equal(observed.errorCount,1);assert.equal(observed.toolCount,1);assert.equal(observed.dneCount,0);assert.equal(incomplete.dneCount,0);
+r=await req('/api/workspace?action=run&id='+observed.id,{cookie:owner});
+assert.equal(r.data.analysis.calls[0].verdict,'paired');
+assert.deepEqual(r.data.analysis.calls[0].failedExecutionSpanIds,['attempt']);
+r=await req('/api/workspace?action=diff&a='+observed.id+'&b='+incomplete.id,{cookie:owner});
+assert.equal(r.status,200);
+assert.ok(r.data.differences.some(x=>x.type==='incomplete evidence'));
+assert.ok(!r.data.differences.some(x=>['deleted','inserted','dne added'].includes(x.type)));
+r=await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'finalize',projectId,id:incomplete.id}});
+assert.equal(r.status,200);
+r=await req('/api/workspace?action=diff&a='+observed.id+'&b='+incomplete.id,{cookie:owner});
+assert.equal(r.status,200);
+assert.ok(r.data.differences.some(x=>x.type==='dne added'));
+evidence.push({journey:'failed observed attempt and pending comparison gate',status:r.status,response:{observedToolCount:observed.toolCount,observedErrorCount:observed.errorCount,finalizedTypes:r.data.differences.map(x=>x.type)}});
 mkdirSync('context',{recursive:true});writeFileSync('context/http-evidence.json',JSON.stringify(evidence,null,2)+'\n');console.log(`PASS ${evidence.length} HTTP journeys; sanitized evidence: context/http-evidence.json`);
-
