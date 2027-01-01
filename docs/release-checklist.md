@@ -32,7 +32,7 @@ In a separate terminal, after confirming the target is the disposable local inst
 npm run test:http
 ```
 
-The smoke test defaults to `http://127.0.0.1:3000`. Ensure no inherited `BASE_URL` points elsewhere. This creates synthetic accounts, projects and runs in the database and writes a local ignored `context/http-evidence.json`. Keep the file local. The smoke test does not replace all browser acceptance checks.
+The smoke test defaults to `http://127.0.0.1:3000`. Ensure no inherited `BASE_URL` points elsewhere. This creates synthetic accounts, projects and runs in the database and writes a local ignored `context/http-evidence.json`. Keep the file local. The smoke test does not replace all browser acceptance checks. If #8's `tests/raw-step-http.mjs` is included, run its opt-in synthetic integration check against the same disposable instance with `BRANCHLIGHT_DISPOSABLE=1` and `BASE_URL=http://127.0.0.1:3000` in the process environment; then run `node tests/raw-step-http.mjs`.
 
 ## 3. Rehearse the user journey
 
@@ -54,7 +54,7 @@ These are branch-specific results reported in the linked PR descriptions, not th
 |---|---|---|
 | [#1 — evidence semantics and console lifecycle](https://github.com/AnshRoshan/branchlight/pull/1), `9618744` | 17 unit tests, lint/type/build, 19 synthetic production HTTP journeys on disposable PostgreSQL, and local Chromium interaction/regressions | Frozen-dependency integrated qualification |
 | [#2 — reproducible npm resolution](https://github.com/AnshRoshan/branchlight/pull/2), `a19a957` | Clean frozen Windows install/type/build and 4 baseline unit cases; separate static checks and cloud baseline unit checks | Integrated lint/build, complete tests, database and browser acceptance |
-| [#8 — raw input fidelity](https://github.com/AnshRoshan/branchlight/pull/8), `5fb3af4` | 10 focused synthetic cases (4 baseline, 6 new) | Complete HTTP and browser qualification |
+| [#8 — raw input fidelity](https://github.com/AnshRoshan/branchlight/pull/8), `bae6f80` | 10 focused synthetic cases (4 baseline, 6 new), focused lint and typegen/typecheck; opt-in HTTP script syntax checked | Execute additional local HTTP script, and complete combined acceptance |
 | [#9 — quality gate](https://github.com/AnshRoshan/branchlight/pull/9) | Workflow proposed; depends on #2's lockfile. Check the actual run against the final SHA. | All checks on the exact combined candidate |
 
 These PRs were separate/unmerged when this checklist was prepared. The trace-tree changes build on #1; they are not an independent replacement for #1. Check current refs, dependencies and review status before qualifying any candidate. The standalone build and workflow results do not exercise a live provider.
