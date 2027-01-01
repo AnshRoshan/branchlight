@@ -47,6 +47,17 @@ Use a fresh fictional project and the bundled `tests/fixtures/run-a.json` and `t
 - [ ] If [#13](https://github.com/AnshRoshan/branchlight/pull/13) is included, save a full **synthetic run export** from the console and open `http://127.0.0.1:3000/report`. Choose the full export (not an ingest file or OTLP batch), inspect the JSON preview, then choose Download diagnostic JSON. Check that only the versioned schema, ordinal links, coarse timing/categories/outcomes and counts are present. An invalid next file must not retain the previous download. For an alternative offline workflow, run `node scripts/diagnostic-report.mts < full-export.json > diagnostic.json` with distinct local input/output paths; check exit status. See [the report guide in #13](https://github.com/AnshRoshan/branchlight/blob/22664f8334244a6ae32dd915dcaa2146c6acb78f/docs/diagnostic-report.md). This projection is **not anonymization**; review before sharing.
 - [ ] For all included feature PRs, exercise their own acceptance criteria and additional focused test paths. Do not confuse a preview or local file transformation with a persisted console journey.
 
+### Second-wave demo: choose the route that matches your file
+
+| Starting point | Local route and expected result |
+|---|---|
+| Raw `steps` or OTLP `resourceSpans` JSON | **`/preflight`**: use either example or choose a file up to 1 MiB. A repeated span ID in one OTLP trace is counted as a repeat, not as another unique span. A raw step-ID collision needs attention. No run is created. Recognized shape does not promise successful ingestion. |
+| A saved run in your disposable project | **`/app` → Runs → open run**: press `/` to focus Find. Search a span name, kind or status; distinguish matches from ancestor context. Press Enter / Shift+Enter to move between matches and Escape to clear. Find does not search payloads, other runs or your database. |
+| A **full console JSON export** or the built-in timed example | **`/timing`**: compare recorded intervals against the text table. The example includes overlap, a zero-duration point and a missing endpoint. With an untimed export, expect missing timestamps, not an invented timeline. The extent is earliest usable start to latest usable end, not summed work, latency or a critical path. |
+| Two **diagnostic v1 reports** | **`/report/compare`**: first project each full export via `/report`, then choose Before and After. Review count differences. Reordering or renumbering equivalent spans must not create differences. Try an unsupported version: the result must clear. This does not pair spans, infer regressions or compare raw payloads. |
+
+These file operations take place in the tab after the page loads. Importing through Setup, retrieving a saved run and exporting from the console are separate operations that use the local server. Use only fictional data to rehearse or demonstrate; a reduced diagnostic report is not a guarantee of anonymity.
+
 Record exact failing steps, if any. Stop the app and database processes you started and dispose only of the fresh rehearsal database/fixtures according to your local procedure. Do not delete an existing database.
 
 ## 4. Dependency and verification evidence
@@ -86,6 +97,43 @@ The [standalone hosted workflow on #9](https://github.com/AnshRoshan/branchlight
 **Nonblocking usability follow-up after integration:** [#13](https://github.com/AnshRoshan/branchlight/pull/13) documents the local `/report` route and this checklist provides the direct path. Make the report easier to discover beside the console's full JSON export or from navigation after the tree/console changes are integrated. Keep full export and local projection visibly distinct; never add automatic sharing.
 
 A release record should identify the exact integrated commit, dependency install and platform, test counts, genuine browser steps, pass/fail status and untested limits. A passing local overlay does not replace this integrated commit's own hosted quality result.
+
+### Second-wave dependency order and tested heads
+
+| Issue → PR | Prerequisite | Head in local rehearsal |
+|---|---|---|
+| [#14](https://github.com/AnshRoshan/branchlight/issues/14) → [#18: import preflight](https://github.com/AnshRoshan/branchlight/pull/18) | #8 (raw-step integrity) | `3595149c` |
+| [#15](https://github.com/AnshRoshan/branchlight/issues/15) → [#19: tree Find](https://github.com/AnshRoshan/branchlight/pull/19) | #1 → #11 (recorded tree) | `77086989` |
+| [#16](https://github.com/AnshRoshan/branchlight/issues/16) → [#20: diagnostic comparison](https://github.com/AnshRoshan/branchlight/pull/20) | #13 (diagnostic v1) | `d48233e5` |
+| [#17](https://github.com/AnshRoshan/branchlight/issues/17) → [#22: recorded timing](https://github.com/AnshRoshan/branchlight/pull/22) | Based on main | `c6df2d0f` |
+| [#21](https://github.com/AnshRoshan/branchlight/issues/21) → [#23: OTLP JSON full success](https://github.com/AnshRoshan/branchlight/pull/23) | #1 (smoke-test baseline) | `3d4df983` |
+
+**OTLP receiver check:** Send synthetic data only to the local JSON endpoint. Initial, appended and replayed batches on a pending trace must each return HTTP 200, `application/json`, and exactly `{}`. Confirm the two unique spans persisted, no replay duplicates, pending status until explicit finalization, and the unchanged 409 for subsequent writes. Raw ingest still returns the application envelope: 201 for a new run, 200 for a duplicate. This check covers the [OTLP JSON full-success response](https://opentelemetry.io/docs/specs/otlp/#full-success-1), not a particular exporter, protobuf transport, partial-success/error response formats or full OTLP certification.
+
+#### What passed on the thirteen-PR local overlay
+
+The final local rehearsal combined the following specific GitHub heads. This is a source snapshot manifest, **not** a merge commit, hosted CI result, deployment or acceptance test on customer data.
+
+```text
+#1   96187441fd107ed1c14b68a9f050711a455b8266
+#2   a19a9577d0d050da23cb6b9bba7846eec34b06af
+#8   bae6f80b716280b8e5e87091de9d20a2e6e65ceb
+#9   5143a45b0e9ac22b1070b09c168300c97051f333
+#10  ddef12ec3fc41b08d2a1705de48b3b00a24d7de0
+#11  2ed73983fe02fd869d001e9df34302a89e4c0d37
+#12  2e401ba5055a50ce4d4722ce3c35dc87a1c21164
+#13  22664f8334244a6ae32dd915dcaa2146c6acb78f
+#18  3595149c578bbe018d90c491abd56c975724dba8
+#19  77086989ccd70eb6e945895b92598cf4581ce80e
+#20  d48233e57ac09a89feee183958db21ef35e3aa6b
+#22  c6df2d0fe6b8dd622a4cb94fd3095242bd7a62f7
+#23  3d4df9839368d1281b0930cb20c72fa7c959f77f
+```
+
+- **Build:** Next route type generation, standalone TypeScript, lint, **59/59** unit cases (none skipped), and production build (**14/14** static-generation entries) passed.
+- **Real local persistence and HTTP:** A fresh disposable PostgreSQL 18.6 database and production Next server on loopback passed all **19** updated HTTP journeys, including the JSON receiver contract above. The separate raw-step rejection/no-partial-write/replay regression also passed.
+- **Browser:** Chromium went from fictional signup/project and raw upload to Find in a stored run, full console export, timing and diagnostic projection/comparison, `/learn`, and sign-out. It distinguished a 5 ns extent from a 1 ns child offset, zero/missing/reversed intervals, and confirmed reordered equivalent reports produced zero aggregate deltas. An unsupported v2 replacement cleared the result. No page errors or post-load network requests were observed during local file inspection.
+- The included #10 was `ddef12ec`. This later checklist edit records results and changes no application/test code. Retest the **actual** integrated commit, including the hosted quality gate, before release.
 
 ## Local-only release boundary
 
