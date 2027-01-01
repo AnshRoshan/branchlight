@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.DS_Store
+
+# Local logs, test evidence and trace exports
+context/http-evidence.json
+*.log
+trace-exports/
+coverage/
+next-env.d.ts
