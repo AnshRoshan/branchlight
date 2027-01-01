@@ -21,9 +21,22 @@ r=await req('/api/ingest/raw',{method:'POST',key:'bl_pk_invalid',body:{steps:[{i
 const outsider=await req('/api/auth',{method:'POST',body:{action:'signup',email:`other-${stamp}@example.test`,password:credential.password}});assert.equal(outsider.status,200);r=await req('/api/workspace?action=run&id='+b.id,{cookie:outsider.cookie});assert.equal(r.status,404);evidence.push({journey:'cross-owner run ID',status:r.status,response:r.data});
 r=await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'rotate',projectId}});assert.equal(r.status,200);r=await req('/api/ingest/raw',{method:'POST',key,body:{steps:[{id:'1',name:'x'}]}});assert.equal(r.status,401);evidence.push({journey:'revoked key',status:r.status,response:r.data});
 r=await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'deleteRun',projectId,id:b.id}});assert.equal(r.status,200);r=await req('/api/workspace?action=run&id='+b.id,{cookie:owner});assert.equal(r.status,404);evidence.push({journey:'delete run',status:r.status,response:r.data});
-const otlp={resourceSpans:[{scopeSpans:[{spans:[{traceId:'otlp-'+stamp,spanId:'span1',name:'chat',attributes:[{key:'gen_ai.operation.name',value:{stringValue:'chat'}},{key:'gen_ai.output.messages',value:{stringValue:JSON.stringify([{tool_calls:[{id:'c1',function:{name:'search',arguments:'{}'}}]}])}}]}]}]}]};
-r=await req('/api/ingest/otlp',{method:'POST',key: (await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'rotate',projectId}})).data.key,body:otlp});assert.equal(r.status,201);const second={resourceSpans:[{scopeSpans:[{spans:[{traceId:'otlp-'+stamp,spanId:'span2',parentSpanId:'span1',name:'execute_tool other',attributes:[{key:'gen_ai.operation.name',value:{stringValue:'execute_tool'}},{key:'gen_ai.tool.name',value:{stringValue:'other'}}]}]}]}]};
-r=await req('/api/ingest/otlp',{method:'POST',key:(await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'rotate',projectId}})).data.key,body:second});assert.equal(r.status,200);const list=await req('/api/workspace?action=runs&projectId='+projectId,{cookie:owner});const pending=list.data.runs.find(x=>x.traceId==='otlp-'+stamp);assert.equal(pending.nodeCount,2);assert.equal(pending.dneCount,0);r=await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'finalize',projectId,id:pending.id}});assert.equal(r.status,200);const final=await req('/api/workspace?action=run&id='+pending.id,{cookie:owner});assert.equal(final.data.analysis.missing.length,1);evidence.push({journey:'OTLP pending to finalized',status:r.status,response:{before:0,after:final.data.analysis.missing.length}});
+// A successful OTLP/HTTP JSON trace export has no application metadata.
+function assertOtlpSuccess(response) {
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type') ?? '', /^application\/json(?:;|$)/i);
+  assert.deepEqual(response.data, {});
+}
+const otlpKey=(await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'rotate',projectId}})).data.key;
+const traceId='f'.repeat(32);
+const otlp={resourceSpans:[{scopeSpans:[{spans:[{traceId:traceId,spanId:'0000000000000001',name:'chat',attributes:[{key:'gen_ai.operation.name',value:{stringValue:'chat'}},{key:'gen_ai.output.messages',value:{stringValue:JSON.stringify([{tool_calls:[{id:'c1',function:{name:'search',arguments:'{}'}}]}])}}]}]}]}]};
+r=await req('/api/ingest/otlp',{method:'POST',key:otlpKey,body:otlp});assertOtlpSuccess(r);
+const second={resourceSpans:[{scopeSpans:[{spans:[{traceId:traceId,spanId:'0000000000000002',parentSpanId:'0000000000000001',name:'execute_tool other',attributes:[{key:'gen_ai.operation.name',value:{stringValue:'execute_tool'}},{key:'gen_ai.tool.name',value:{stringValue:'other'}}]}]}]}]};
+r=await req('/api/ingest/otlp',{method:'POST',key:otlpKey,body:second});assertOtlpSuccess(r);
+r=await req('/api/ingest/otlp',{method:'POST',key:otlpKey,body:second});assertOtlpSuccess(r);
+const list=await req('/api/workspace?action=runs&projectId='+projectId,{cookie:owner});const pending=list.data.runs.find(x=>x.traceId===traceId);assert.equal(pending.status,'pending');assert.equal(pending.nodeCount,2);assert.equal(pending.dneCount,0);r=await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'finalize',projectId,id:pending.id}});assert.equal(r.status,200);const final=await req('/api/workspace?action=run&id='+pending.id,{cookie:owner});assert.equal(final.data.run.status,'finalized');assert.equal(final.data.analysis.missing.length,1);
+r=await req('/api/ingest/otlp',{method:'POST',key:otlpKey,body:second});assert.equal(r.status,409);assert.equal(r.data.error?.code,'finalized');
+evidence.push({journey:'OTLP pending to finalized',status:final.status,response:{before:0,after:final.data.analysis.missing.length}});
 // Same-task synthetic evidence, exercised only against an explicitly started
 // local disposable instance. A failed observed tool is not a missing tool.
 const freshKey=(await req('/api/workspace',{method:'POST',cookie:owner,body:{action:'rotate',projectId}})).data.key;
@@ -42,7 +55,7 @@ traceId:incompleteId,spanId:'declare',name:'chat',attributes:[
 {key:'gen_ai.output.messages',value:{stringValue:JSON.stringify(callOutput)}}
 ]
 }]}]}]}});
-assert.equal(r.status,201);
+assertOtlpSuccess(r);
 const currentRuns=(await req('/api/workspace?action=runs&projectId='+projectId,{cookie:owner})).data.runs;
 const observed=currentRuns.find(x=>x.traceId===observedId),incomplete=currentRuns.find(x=>x.traceId===incompleteId);
 assert.equal(observed.errorCount,1);assert.equal(observed.toolCount,1);assert.equal(observed.dneCount,0);assert.equal(incomplete.dneCount,0);
