@@ -12,7 +12,7 @@ Requirements: Node.js 24+ (native TypeScript tests), PostgreSQL, npm. Run on a t
 4. `npm run dev` and open http://localhost:3000.
 5. Create an account, project, and copy the one-time ingest key. Under Setup, upload a JSON file or configure your exporter.
 
-Production check (with the local environment configured): `npm exec --no -- next typegen && npm run typecheck && npm run lint && node --test "tests/**/*.test.{ts,mts,js,mjs}" && npm run build`. The platform preview uses `build_and_start`; local production server can be started with `npm run start` after a build.
+Production check (with the local environment configured): `npm exec --no -- next typegen && npm run typecheck && npm run lint && npm test && npm run build`. The platform preview uses `build_and_start`; local production server can be started with `npm run start` after a build.
 
 ## Choose a local tool
 
@@ -40,7 +40,7 @@ Caps: 1 MB and 200 spans per request; 500 spans per run; 60 ingest requests/minu
 
 ## Tests
 
-`npm test` runs the core classifier/diff assertions. Use the explicit Node.js 24 test glob above to run all focused unit and CLI suites. With the app running on localhost:3000, `node tests/smoke.mjs` drives the real HTTP journeys and writes sanitized responses to the local ignored `context/http-evidence.json` (the test creates that directory). Synthetic fixtures under `tests/fixtures/` are test inputs only, not recorded vendor SDK certification and not loaded by the shipped app. No seed data is required.
+`npm test` runs all focused synthetic unit and CLI suites on Node.js 24, without starting the app, a database or a browser. Use `npm run test:core` for just the classifier/diff assertions. To run the separate HTTP smoke test, start the app on localhost:3000 against a disposable local database, then run `npm run test:http`. It writes sanitized responses to the local ignored `context/http-evidence.json`. Synthetic fixtures under `tests/fixtures/` are test inputs only, not recorded vendor SDK certification and not loaded by the shipped app. No seed data is required.
 
 The integrated commit [`e999f2b4`](https://github.com/AnshRoshan/branchlight/commit/e999f2b4d5bb4733e649f9f3ff70d2a519d4c5bf) passed the [hosted Code quality gate](https://github.com/AnshRoshan/branchlight/actions/runs/53144958223), 59 unit cases and a synthetic local production rehearsal with PostgreSQL (19 HTTP journeys, separate raw-upload regression, and Chromium acceptance checks). These are results for that exact commit, not for every future revision or a production deployment. See the [release checklist](docs/release-checklist.md#integrated-commit-qualification) for scope and rerun instructions.
 
