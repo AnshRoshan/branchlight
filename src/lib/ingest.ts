@@ -14,6 +14,9 @@ export async function ingest(request:Request,mode:'raw'|'otlp'){
   const rate=hits.get(project.id);if(rate&&rate.until>Date.now()&&rate.count>=60)return fail('rate_limited','Maximum 60 ingest requests per minute per project.',429);hits.set(project.id,{count:rate&&rate.until>Date.now()?rate.count+1:1,until:Date.now()+60000});
   let input:unknown;try{input=await boundedJson(request)}catch(e){return fail('invalid_payload',e instanceof Error?e.message:'Invalid JSON',String(e).includes('1 MB')?413:400)}
   let parsed:SpanInput[];try{parsed=mode==='otlp'?normalizeOtlp(input):normalizeRawUpload(input)}catch(e){return fail('invalid_payload',e instanceof Error?e.message:'Invalid trace',400)}
+  // A valid empty export is still an authenticated, size- and rate-limited request,
+  // but it has no run to create, finalize or charge against the monthly allowance.
+  if(mode==='otlp'&&!parsed.length)return Response.json({});
   if(parsed.length>200)return fail('too_many_spans','Maximum 200 spans per request. Reduce exporter batch size.',413);
   const grouped=new Map<string,SpanInput[]>();const fallbackTrace=String((input as Record<string,unknown>).traceId??uid());for(const s of parsed){const trace=s.traceId??fallbackTrace;if(!grouped.has(trace))grouped.set(trace,[]);grouped.get(trace)!.push(s)}
   const first=mode==='raw'?String((input as Record<string,unknown>).input??''):'';

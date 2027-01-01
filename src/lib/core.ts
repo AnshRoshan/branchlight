@@ -9,16 +9,43 @@ const value=(v:unknown):unknown=>{const o=obj(v);return o.stringValue??o.intValu
 const attrs=(v:unknown):Obj=>Object.fromEntries(arr(v).map(x=>[str(obj(x).key),value(obj(x).value)]).filter(x=>x[0]));
 export const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
 export const taskHash=(v:string)=>hash(v.toLowerCase().replace(/\d+/g,'').replace(/\s+/g,' ').trim());
+/** OTLP repeated fields may be omitted when empty, but a malformed wrapper is not an empty export. */
+function otlpObject(value:unknown,label:string):Obj{
+ if(!value||typeof value!=='object'||Array.isArray(value))throw new Error(label+' must be an object');
+ return value as Obj;
+}
+function otlpChildren(parent:Obj,field:string,label:string,metadata:string[]=[]):unknown[]{
+ const children=parent[field];
+ if(children===undefined){
+  // Do not silently acknowledge a raw upload, saved report, or misplaced span list.
+  if(Object.keys(parent).some(key=>!metadata.includes(key)))throw new Error(label+' is missing '+field+'[]');
+  return [];
+ }
+ if(!Array.isArray(children))throw new Error(label+'.'+field+' must be an array');
+ return children;
+}
 export function normalizeOtlp(input:unknown):SpanInput[]{
- const resources=arr(obj(input).resourceSpans); if(!resources.length)throw new Error('resourceSpans[] is required');
+ const envelope=otlpObject(input,'OTLP trace request');
+ if('steps' in envelope)throw new Error('Raw steps belong on the raw ingest endpoint');
+ const resources=otlpChildren(envelope,'resourceSpans','OTLP trace request');
  const rows:SpanInput[]=[];
- for(const r of resources){const resource=obj(r);const ra=attrs(obj(resource.resource).attributes);for(const scope of arr(resource.scopeSpans??resource.instrumentationLibrarySpans)){for(const item of arr(obj(scope).spans)){
+ for(const [ri,r] of resources.entries()){
+  const path='resourceSpans['+ri+']', resource=otlpObject(r,path);
+  if('scopeSpans' in resource&&'instrumentationLibrarySpans' in resource)throw new Error(path+' must use only one scope list');
+  const field='instrumentationLibrarySpans' in resource?'instrumentationLibrarySpans':'scopeSpans';
+  const scopes=otlpChildren(resource,field,path,['resource','schemaUrl']);
+  const ra=attrs(resource.resource===undefined?undefined:otlpObject(resource.resource,path+'.resource').attributes);
+  for(const [si,scope] of scopes.entries()){
+   const scopePath=path+'.'+field+'['+si+']', group=otlpObject(scope,scopePath);
+   if(group.scope!==undefined)otlpObject(group.scope,scopePath+'.scope');
+   if(group.instrumentationLibrary!==undefined)otlpObject(group.instrumentationLibrary,scopePath+'.instrumentationLibrary');
+   const items=otlpChildren(group,'spans',scopePath,['scope','instrumentationLibrary','schemaUrl']);
+   for(const item of items){
  const s=obj(item), a={...ra,...attrs(s.attributes)}; const op=str(a['gen_ai.operation.name']??a['gen_ai.operation']??s.name).split(' ')[0];
  const toolName=str(a['gen_ai.tool.name']??a['tool.name']??(op==='execute_tool'?str(s.name).replace(/^execute_tool\s*/,''):''));
  const output=parse(a['gen_ai.output.messages']??a['gen_ai.completion']??a['output']??a['gen_ai.tool.calls']);
  rows.push({traceId:str(s.traceId??s.trace_id),spanId:str(s.spanId??s.span_id),parentSpanId:str(s.parentSpanId??s.parent_span_id)||null,name:str(s.name)||op,operation:op,kind:kind(op,str(obj(s.status).code)),toolName:toolName||null,callId:str(a['gen_ai.tool.call.id']??a['tool_call_id'])||null,model:str(a['gen_ai.request.model']??a['gen_ai.response.model'])||null,startTime:str(s.startTimeUnixNano??s.start_time_unix_nano),endTime:str(s.endTimeUnixNano??s.end_time_unix_nano),status:isErrorStatus(obj(s.status).code)?'error':'ok',attributes:a,output});
  }}}
- if(!rows.length)throw new Error('No spans found in resourceSpans');
  if(rows.some(x=>!x.traceId||!x.spanId))throw new Error('Every span needs traceId and spanId');
  return rows;
 }
