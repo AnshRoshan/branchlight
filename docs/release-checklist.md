@@ -18,11 +18,11 @@ With the local environment configured, run each from the repository root. Every 
 npm exec --no -- next typegen
 npm run typecheck
 npm run lint
-node --test "tests/**/*.test.{ts,mts,js,mjs}"
+npm test
 npm run build
 ```
 
-The explicit Node.js 24 test glob covers the classifier/diff suite and any additional focused test files under `tests/`; the baseline `npm test` invokes only `tests/core.test.ts`. See the [Node.js test runner documentation](https://nodejs.org/download/release/latest-v24.x/docs/api/test.html#running-tests-from-the-command-line).
+`npm test` runs the same focused synthetic tests as CI. Add database-free unit and CLI cases under `tests/` as `*.test.ts`, `*.test.mts`, `*.test.js` or `*.test.mjs`. For only the core classifier/diff suite, run `npm run test:core`. HTTP, database and browser checks are separate and opt-in.
 
 In one terminal, run `npm run start` after the build. The checked-in dev and start scripts bind to `127.0.0.1`; use the local console at `http://127.0.0.1:3000/app`. Alternatively, use `npm run dev` while developing, but distinguish a development check from a production-build rehearsal. Production session cookies are Secure; do not treat serving the app over HTTP off loopback as supported production use.
 

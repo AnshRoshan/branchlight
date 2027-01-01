@@ -35,7 +35,7 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
       - name: Run synthetic unit tests
-        run: node --test 'tests/**/*.test.{ts,mts,js,mjs}'
+        run: npm test
       - name: Build production bundle
         run: npm run build
       - name: Lint
