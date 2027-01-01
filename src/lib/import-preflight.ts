@@ -1,3 +1,4 @@
+import { otlpResourceGroups } from './otlp-envelopes.ts';
 import { validateRawStepIdentity } from './raw-step-identity.ts';
 
 export const MAX_BYTES = 1_048_576;
@@ -35,31 +36,30 @@ export function preflight(text: string): PreflightResult {
     const issue = validateRawStepIdentity(steps, i => ids[i]);
     return issue ? reject('Raw run', issue) : { ok: true, format: 'Raw run', steps: steps.length };
   }
-  if (!('resourceSpans' in data)) return reject('Unknown', 'Unknown envelope. Expected steps or resourceSpans; a saved Branchlight export is not an ingest file.');
-  const groups = data.resourceSpans;
-  if (!Array.isArray(groups) || !groups.length) return reject('OTLP JSON', 'resourceSpans must be a nonempty array.');
-  let scopes = 0, spans = 0, repeats = 0;
+  if (!('resourceSpans' in data) && Object.keys(data).length > 0)
+    return reject('Unknown', 'Unknown envelope. Expected steps or resourceSpans; a saved Branchlight export is not an ingest file.');
+  let resources = 0, scopes = 0, spans = 0, repeats = 0;
   const traces = new Map<string, Set<string>>();
-  for (const [r, group] of groups.entries()) {
-    const scopeList = record(group) ? group.scopeSpans ?? group.instrumentationLibrarySpans : null;
-    if (!Array.isArray(scopeList)) return reject('OTLP JSON', `Resource group ${r + 1} needs a scopeSpans array (or instrumentationLibrarySpans).`);
-    scopes += scopeList.length;
-    for (const [s, scope] of scopeList.entries()) {
-      const list = record(scope) ? scope.spans : null;
-      if (!Array.isArray(list)) return reject('OTLP JSON', `Resource ${r + 1}, scope ${s + 1}: expected a spans array.`);
-      for (const span of list) {
-        if (++spans > MAX_SPANS) return reject('OTLP JSON', 'More than 200 span entries in this request, including repeats.');
-        const trace = record(span) ? span.traceId ?? span.trace_id : null;
-        const id = record(span) ? span.spanId ?? span.span_id : null;
-        if (typeof trace !== 'string' || !trace || typeof id !== 'string' || !id)
-          return reject('OTLP JSON', `Span entry ${spans}: the preview expects nonempty string trace and span IDs.`);
-        const ids = traces.get(trace) ?? new Set<string>();
-        if (ids.has(id)) repeats++;
-        ids.add(id);
-        traces.set(trace, ids);
+  try {
+    for (const group of otlpResourceGroups(data)) {
+      resources++;
+      for (const list of group.spanLists) {
+        scopes++;
+        for (const span of list) {
+          if (++spans > MAX_SPANS) return reject('OTLP JSON', 'More than 200 span entries in this request, including repeats.');
+          const trace = record(span) ? span.traceId ?? span.trace_id : null;
+          const id = record(span) ? span.spanId ?? span.span_id : null;
+          if (typeof trace !== 'string' || !trace || typeof id !== 'string' || !id)
+            return reject('OTLP JSON', `Span entry ${spans}: the preview expects nonempty string trace and span IDs.`);
+          const ids = traces.get(trace) ?? new Set<string>();
+          if (ids.has(id)) repeats++;
+          ids.add(id);
+          traces.set(trace, ids);
+        }
       }
     }
+  } catch (error) {
+    return reject('OTLP JSON', error instanceof Error ? error.message : 'Invalid OTLP JSON wrapper.');
   }
-  if (!spans) return reject('OTLP JSON', 'No span entries found. Check the resource and scope arrays.');
-  return { ok: true, format: 'OTLP JSON', resources: groups.length, scopes, spans, traces: traces.size, repeats };
+  return { ok: true, format: 'OTLP JSON', resources, scopes, spans, traces: traces.size, repeats };
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MAX_BYTES, preflight } from '../src/lib/import-preflight.ts';
+import { normalizeOtlp } from '../src/lib/core.ts';
 import { normalizeRawUpload } from '../src/lib/raw-step-validation.ts';
 
 const run = (input: unknown) => preflight(JSON.stringify(input));
@@ -41,8 +42,33 @@ test('counts unique OTLP traces and in-file repeats per trace across resource sc
     {instrumentationLibrarySpans:[{spans:[{trace_id:'first',span_id:'same'},span('second','other')]}]}]};
   assert.deepEqual(run(input),{ok:true,format:'OTLP JSON',resources:2,scopes:3,spans:4,traces:2,repeats:1});
 });
-test('rejects empty groups, malformed nesting, and missing IDs with value-free diagnostics',()=>{
-  for (const input of [{resourceSpans:[]},{resourceSpans:[{}]}, {resourceSpans:[{scopeSpans:[{}]}]},otlp([]),otlp([null]),otlp([span('', 'fictional-id')]),otlp([{traceId:'fictional-id'}])]) {
-    const r=run(input);assert.equal(r.ok,false);assert.equal(r.format,'OTLP JSON');assert.ok(!r.issue.includes('fictional-id'));
+test('recognizes no-run OTLP exports with the same wrapper contract as the receiver', () => {
+  const cases: [unknown, number, number][] = [
+    [{}, 0, 0], [{resourceSpans:[]}, 0, 0], [{resourceSpans:[{}]}, 1, 0], [otlp([]), 1, 1],
+    [{resourceSpans:[{resource:{attributes:[]},schemaUrl:'fictional'}, {scopeSpans:[{}, {spans:[]}]}]}, 2, 2],
+    [{resourceSpans:[{instrumentationLibrarySpans:[{instrumentationLibrary:{name:'fictional'}}]}]}, 1, 1],
+  ];
+  for (const [value, resources, scopes] of cases) {
+    assert.deepEqual(normalizeOtlp(value), []);
+    assert.deepEqual(run(value), {ok:true,format:'OTLP JSON',resources,scopes,spans:0,traces:0,repeats:0});
   }
+});
+
+test('counts mixed empty and populated scopes without turning them into separate runs', () => {
+  const value = {resourceSpans:[{}, {scopeSpans:[{}, {spans:[span('example','one')]}]}]};
+  assert.equal(normalizeOtlp(value).length, 1);
+  assert.deepEqual(run(value), {ok:true,format:'OTLP JSON',resources:2,scopes:2,spans:1,traces:1,repeats:0});
+});
+
+test('rejects malformed nesting and missing IDs with value-free diagnostics', () => {
+  for (const input of [{resourceSpans:null},{resourceSpans:[null]},{resourceSpans:[{resource:[]}]},
+    {resourceSpans:[{scopeSpans:null}]},{resourceSpans:[{spans:[]}]},{resourceSpans:[{scopeSpans:[{scope:[]}]}]},
+    {resourceSpans:[{scopeSpans:[{spans:[]},{spans:'fictional-id'}]}]},
+    {resourceSpans:[{scopeSpans:[], instrumentationLibrarySpans:[]}]},otlp([null]),
+    otlp([span('', 'fictional-id')]),otlp([{traceId:'fictional-id'}])]) {
+    const result=run(input);
+    assert.equal(result.ok,false);assert.equal(result.format,'OTLP JSON');assert.ok(!result.issue.includes('fictional-id'));
+    assert.throws(() => normalizeOtlp(input));
+  }
+  assert.equal(run({steps:[]}).ok, false);
 });

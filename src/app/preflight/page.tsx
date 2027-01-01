@@ -46,7 +46,7 @@ export default function PreflightPage() {
         <><strong>{result.format} · Recognized shape</strong>{result.format === 'Raw run' ?
           <p>{result.steps} step entries in one run. Raw imports finalize on ingest.</p> :
           <><p>{result.resources} resource groups · {result.scopes} scopes · {result.spans} span entries · {result.traces} distinct trace IDs · {result.repeats} repeated entries within this file.</p>
-          <p>OTLP runs stay pending until explicitly finalized. A batch does not prove a complete run.</p></>}</>}
+          <p>{result.spans === 0 ? 'Empty OTLP export: there are no recorded spans and no run to create or finalize.' : 'OTLP runs stay pending until explicitly finalized. A batch does not prove a complete run.'}</p></>}</>}
       </div>
     </section>
     <p>This is a structural preview, not complete schema validation or proof of execution. It does not check project access, stored duplicates, quotas or server acceptance. To ingest, use Setup in your local workspace.</p>
