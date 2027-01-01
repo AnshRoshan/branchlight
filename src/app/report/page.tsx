@@ -38,6 +38,7 @@ export default function Report() {
     <main className="public-content" style={{maxWidth: "52rem", margin: "3rem auto", padding: "0 1.25rem"}}>
       <p className="panel-label">LOCAL UTILITY</p><h1>Diagnostic report</h1>
       <p>Show the shape of a recorded run without including its prompts or payloads. Start with a full run JSON export from the console. This utility reads the file in your browser; it does not upload it or change the original.</p>
+      <p>Already have two diagnostic reports? <Link href="/report/compare">Compare their recorded counts</Link>.</p>
       <label htmlFor="run-export"><strong>Choose a full run export</strong> (JSON, up to 32 MiB)</label>
       <input id="run-export" type="file" accept=".json,application/json" style={{display:"block", margin:"1rem 0"}} onChange={e => void readFile(e.target.files?.[0])}/>
       <p role="status">{message}</p>
