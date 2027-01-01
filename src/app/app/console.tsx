@@ -3,6 +3,7 @@ import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import Link from 'next/link';
 import { buildSpanForest, LINK_LABELS, MAX_INDENT, selectionForRun, type TreeSelection } from '@/lib/span-forest';
 import { adjacentMatch, filterSpanRows } from '@/lib/span-find';
+import { projectRunList, type LifecycleFilter, type RunSort } from '@/lib/run-list';
 import findStyles from './span-find.module.css';
 type Project={id:string;name:string;keyHint:string;allowlist:string[]};
 type Run={id:string;projectId:string;traceId:string;taskHash:string;taskDigest:string;status:string;framework:string;startedAt:string;createdAt:string;nodeCount:number;dneCount:number;errorCount:number;toolCount:number;model:string};
@@ -19,7 +20,9 @@ export default function Console(){
  const [find,setFind]=useState<{runId:string;query:string}|null>(null);
  const findInput=useRef<HTMLInputElement>(null);
  const treePanel=useRef<HTMLDivElement>(null);
- const [auth,setAuth]=useState<'loading'|'login'|'signup'|'ready'>('loading');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [projects,setProjects]=useState<Project[]>([]);const [projectId,setProjectId]=useState('');const [view,setView]=useState('runs');const [runs,setRuns]=useState<Run[]>([]);const [detail,setDetail]=useState<Detail|null>(null);const [selection,setSelection]=useState<TreeSelection>(null);const [checked,setChecked]=useState<string[]>([]);const [diff,setDiff]=useState<{a:{run:Run;spans:Span[]};b:{run:Run;spans:Span[]};differences:Difference[]}|null>(null);const [diffIndex,setDiffIndex]=useState(0);const [search,setSearch]=useState('');const [sort,setSort]=useState('newest');const [projectName,setProjectName]=useState('');const [tool,setTool]=useState('');const [key,setKey]=useState('');const [error,setError]=useState('');const [notice,setNotice]=useState('');const [busy,setBusy]=useState(false);const [events,setEvents]=useState<{action:string;detail:string;createdAt:string}[]>([]);const [shortcuts,setShortcuts]=useState(false);const searchRef=useRef<HTMLInputElement>(null);const fileRef=useRef<HTMLInputElement>(null);
+ const [auth,setAuth]=useState<'loading'|'login'|'signup'|'ready'>('loading');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [projects,setProjects]=useState<Project[]>([]);const [projectId,setProjectId]=useState('');const [view,setView]=useState('runs');const [runs,setRuns]=useState<Run[]>([]);const [detail,setDetail]=useState<Detail|null>(null);const [selection,setSelection]=useState<TreeSelection>(null);const [checked,setChecked]=useState<string[]>([]);const [diff,setDiff]=useState<{a:{run:Run;spans:Span[]};b:{run:Run;spans:Span[]};differences:Difference[]}|null>(null);const [diffIndex,setDiffIndex]=useState(0);const [search,setSearch]=useState('');const [sort,setSort]=useState<RunSort>('newest');const [projectName,setProjectName]=useState('');const [tool,setTool]=useState('');const [key,setKey]=useState('');const [error,setError]=useState('');const [notice,setNotice]=useState('');const [busy,setBusy]=useState(false);const [events,setEvents]=useState<{action:string;detail:string;createdAt:string}[]>([]);const [shortcuts,setShortcuts]=useState(false);const searchRef=useRef<HTMLInputElement>(null);const fileRef=useRef<HTMLInputElement>(null);
+ const [lifecycle,setLifecycle]=useState<LifecycleFilter>('all');
+ const [listState,setListState]=useState<'loading'|'ready'|'error'>('loading');
  const current=projects.find(p=>p.id===projectId);
  // The selected project ref changes synchronously in the selection event, before
  // React runs effect cleanup. Late responses from the previous scope must not
@@ -34,6 +37,7 @@ export default function Console(){
   selectedProject.current=id;
   runsRequest.current?.abort();
   auditRequest.current?.abort();
+  setSearch('');setLifecycle('all');setSort('newest');setListState('loading');
   setProjectId(id);setRuns([]);setDetail(null);setSelection(null);setFind(null);setChecked([]);setDiff(null);setEvents([]);setKey('');setError('');setNotice('');setView('runs');
  },[]);
  const loadOverview=useCallback(()=>{
@@ -48,10 +52,16 @@ export default function Console(){
  const loadRuns=useCallback((id:string)=>{
   if(!id||selectedProject.current!==id)return Promise.resolve();
   runsRequest.current?.abort();
-  const request=new AbortController();runsRequest.current=request;
+  const request=new AbortController();runsRequest.current=request;setListState('loading');
   return get('/api/workspace?action=runs&projectId='+encodeURIComponent(id),request.signal).then(d=>{
-   if(!request.signal.aborted&&mounted.current&&selectedProject.current===id)setRuns(d.runs);
-  }).catch(e=>{if(!request.signal.aborted&&mounted.current&&selectedProject.current===id)throw e});
+   if(request.signal.aborted||!mounted.current||selectedProject.current!==id)return;
+   const loaded:Run[]=d.runs;
+   setRuns(loaded);setListState('ready');
+   setChecked(previous=>previous.filter(runId=>loaded.some(run=>run.id===runId)));
+  }).catch(e=>{
+   if(request.signal.aborted||!mounted.current||selectedProject.current!==id)return;
+   setListState('error');throw e;
+  });
  },[]);
  const openRun=useCallback(async(id:string)=>{
   const scope=selectedProject.current;setBusy(true);setError('');
@@ -65,7 +75,7 @@ export default function Console(){
   return()=>{mounted.current=false;overviewRequest.current?.abort();runsRequest.current?.abort();auditRequest.current?.abort()};
  },[loadOverview]);
  useEffect(()=>{
-  if(projectId)loadRuns(projectId).catch(e=>{if(mounted.current&&selectedProject.current===projectId)setError(e.message)});
+  if(projectId)loadRuns(projectId).catch(()=>{/* The list renders its own retry state. */});
   return()=>runsRequest.current?.abort();
  },[projectId,loadRuns]);
  const act=async(body:Record<string,unknown>,after?:()=>void)=>{setBusy(true);setError('');setNotice('');try{const d=await post('/api/workspace',body);if(!mounted.current)return;await loadOverview();if(!mounted.current)return;if(d.key)setKey(d.key);if(projectId&&selectedProject.current===projectId)await loadRuns(projectId);if(!mounted.current)return;if(detail&&selectedProject.current===projectId&&body.action==='finalize')await openRun(detail.run.id);if(detail&&selectedProject.current===projectId&&body.action==='allowlist')await openRun(detail.run.id);if(body.action==='deleteRun'){setDetail(null);setSelection(null);setFind(null);setChecked([]);setDiff(null);setView('runs')}if(body.action==='deleteProject')setView('runs');after?.();return d}catch(e){if(mounted.current)setError((e as Error).message)}finally{if(mounted.current)setBusy(false)}};
@@ -81,7 +91,12 @@ export default function Console(){
   }).catch(e=>{if(!request.signal.aborted&&selectedProject.current===projectId)setError(e.message)});
   return()=>request.abort();
  },[view,projectId]);
- const ordered=useMemo(()=>runs.filter(r=>`${r.taskDigest} ${r.traceId} ${r.model} ${r.taskHash}`.toLowerCase().includes(search.toLowerCase())).sort((a,b)=>sort==='dne'?b.dneCount-a.dneCount:sort==='oldest'?new Date(a.createdAt).getTime()-new Date(b.createdAt).getTime():new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()),[runs,search,sort]);
+ const ordered=useMemo(()=>projectRunList(runs,search,lifecycle,sort),[runs,search,lifecycle,sort]);
+ const hiddenChecked=checked.filter(id=>!ordered.some(run=>run.id===id)).length;
+ const hasListData=listState==='ready'||runs.length>0;
+ const hasFilters=Boolean(search)||lifecycle!=='all';
+ const clearFilters=()=>{setSearch('');setLifecycle('all');searchRef.current?.focus()};
+ const refreshList=()=>{void loadRuns(projectId).catch(()=>{/* Keep the last loaded rows on failure. */})};
  const forest=useMemo(()=>buildSpanForest(detail?.spans??[]),[detail]);
  const query=find&&detail?.run.id===find.runId?find.query:'';
  const projection=useMemo(()=>filterSpanRows(forest,query),[forest,query]);
@@ -103,7 +118,26 @@ export default function Console(){
  return <div className="shell"><aside className="sidebar"><Link className="brand" href="/">◧ <strong>branchlight</strong><span className="brand-mark">/ console</span></Link><div className="side-section">WORKSPACE</div><select className="project-select" aria-label="Current project" value={projectId} disabled={busy} onChange={e=>selectProject(e.target.value)}><option value="">{projects.length?'Select project':'No projects'}</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><nav aria-label="Workspace"><button className={view==='runs'?'active':''} onClick={()=>setView('runs')}><span>▤</span> Runs <small>{runs.length||''}</small></button><button className={view==='tree'?'active':''} onClick={()=>setView(detail?'tree':'runs')}><span>⑂</span> Trace tree</button><button className={view==='diff'?'active':''} onClick={()=>setView(diff?'diff':'runs')}><span>⇄</span> Compare</button><button className={view==='setup'?'active':''} onClick={()=>setView('setup')}><span>⌁</span> Setup</button><button className={view==='settings'?'active':''} onClick={()=>setView('settings')}><span>⚙</span> Settings</button></nav><div className="sidebar-bottom"><div className="status-dot">● <span>Local workspace</span></div><button onClick={()=>setShortcuts(true)}>Keyboard shortcuts <kbd>?</kbd></button><button disabled={busy} onClick={logout}>Sign out <span>↗</span></button></div></aside>
  <main className="main"><header className="topbar"><div className="breadcrumb">{current?.name??'Workspace'} <span>/</span> {view==='tree'?'Trace':view==='diff'?'Compare':view[0].toUpperCase()+view.slice(1)}</div><div className="top-right"><span className="online">● SYSTEM READY</span><span className="avatar">{email?.[0]?.toUpperCase()||'U'}</span></div></header>{error&&<div className="banner error" role="alert">{error}<button onClick={()=>setError('')}>Dismiss ×</button></div>}{notice&&<div className="banner success" role="status">{notice}<button onClick={()=>setNotice('')}>Dismiss ×</button></div>}
  {!current&&<div className="content"><div className="page-head"><div><h1>Create a project</h1><p>Projects isolate ingest keys and runs. Start here, then send your first trace.</p></div></div><div className="empty-state"><div className="empty-icon">⑂</div><h2>No projects yet</h2><p>Name your first project to get an ingest key. It will be shown once.</p><form className="inline-form" onSubmit={e=>{e.preventDefault();act({action:'create',name:projectName},()=>{setProjectName('');setView('setup')})}}><input aria-label="Project name" placeholder="e.g. support-agent" value={projectName} onChange={e=>setProjectName(e.target.value)} required maxLength={80}/><button className="primary" disabled={busy}>Create project</button></form></div></div>}
- {current&&view==='runs'&&<div className="content"><div className="page-head"><div><h1>Runs <span className="count">{runs.length}</span></h1><p>Recorded executions in {current.name}. Select two with the same task to compare.</p></div><button onClick={()=>loadRuns(projectId).catch(e=>setError(e.message))}>↻ Refresh</button></div><div className="metrics"><div><span>RUNS</span><strong>{runs.length}</strong><small>Stored in project</small></div><div><span>UNPAIRED CALLS</span><strong className="red">{runs.reduce((n,r)=>n+r.dneCount,0)}</strong><small>Finalized runs only</small></div><div><span>ERROR SPANS</span><strong>{runs.reduce((n,r)=>n+r.errorCount,0)}</strong><small>Reported by exporter</small></div></div><div className="toolbar"><div className="search"><span>⌕</span><input ref={searchRef} placeholder="Filter task, trace ID, model…" aria-label="Filter runs" value={search} onChange={e=>setSearch(e.target.value)}/><kbd>/</kbd></div><select aria-label="Sort runs" value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="dne">Most unpaired</option></select><button disabled={checked.length!==2||busy} onClick={startDiff}>⇄ Compare selected {checked.length?`(${checked.length})`:''}</button></div>{!runs.length?<div className="empty-state"><div className="empty-icon">▤</div><h2>No runs recorded</h2><p>Your project is ready. Upload a JSON run or configure an OTLP JSON exporter to send its first trace.</p><button className="primary" onClick={()=>setView('setup')}>Open setup →</button></div>:!ordered.length?<div className="empty-state"><h2>No matching runs</h2><p>Try another task, trace ID or model.</p><button onClick={()=>setSearch('')}>Clear filter</button></div>:<div className="table-scroll"><table><thead><tr><th><span className="sr-only">Select</span></th><th>STARTED</th><th>TASK / TRACE</th><th>STATUS</th><th>NODES</th><th>TOOLS</th><th>UNPAIRED</th><th>MODEL</th><th></th></tr></thead><tbody>{ordered.map(r=><tr key={r.id}><td><input type="checkbox" aria-label={`Select run ${r.traceId}`} checked={checked.includes(r.id)} onChange={e=>setChecked(v=>e.target.checked?[...v,r.id].slice(-2):v.filter(x=>x!==r.id))}/></td><td className="mono muted nowrap">{fmt(r.createdAt)}</td><td><button className="row-link" onClick={()=>openRun(r.id)}>{short(r.taskDigest,74)}</button><div className="sub mono">{short(r.traceId,26)} · task {r.taskHash.slice(0,8)}</div></td><td><span className={'pill '+(r.status==='finalized'?'ok':'pending')}>{r.status}</span></td><td className="mono">{r.nodeCount}</td><td className="mono">{r.toolCount}</td><td>{r.dneCount?<span className="pill danger">{r.dneCount} unpaired</span>:<span className="muted">—</span>}</td><td className="mono muted">{short(r.model,18)}</td><td><button className="icon-button" aria-label="Open trace" onClick={()=>openRun(r.id)}>↗</button></td></tr>)}</tbody></table></div>}</div>}
+ {current&&view==='runs'&&<div className="content">
+  <div className="page-head"><div><h1>Runs {hasListData&&<span className="count">{runs.length}</span>}</h1>
+   <p>Recorded executions in {current.name}. Select two with the same task to compare.</p></div>
+   <button disabled={listState==='loading'} onClick={refreshList}>↻ Refresh</button></div>
+  {listState==='error'&&<div className="banner error" role="alert">{runs.length?'Refresh failed. Showing the last loaded runs.':'Could not load runs for this project.'} <button onClick={refreshList}>Retry</button></div>}
+  {listState==='loading'&&<p role="status">{runs.length?'Refreshing runs…':'Loading runs…'}</p>}
+  {hasListData&&<>
+   <div className="metrics"><div><span>LOADED RUNS</span><strong>{runs.length}</strong><small>Up to the 500 most recent</small></div><div><span>UNPAIRED CALLS</span><strong className="red">{runs.reduce((n,r)=>n+r.dneCount,0)}</strong><small>Loaded finalized runs only</small></div><div><span>ERROR SPANS</span><strong>{runs.reduce((n,r)=>n+r.errorCount,0)}</strong><small>Among loaded runs</small></div></div>
+   {runs.length>0&&<>
+    <div className="toolbar"><div className="search"><span>⌕</span><input ref={searchRef} placeholder="Filter task, trace ID, model…" aria-label="Filter runs" value={search} onChange={e=>setSearch(e.target.value)}/><kbd>/</kbd></div>
+     <select aria-label="Run lifecycle" value={lifecycle} onChange={e=>setLifecycle(e.target.value as LifecycleFilter)}><option value="all">All lifecycles</option><option value="pending">Pending</option><option value="finalized">Finalized</option></select>
+     <select aria-label="Sort runs" value={sort} onChange={e=>setSort(e.target.value as RunSort)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="dne">Most unpaired</option></select>
+     <button disabled={checked.length!==2||busy} onClick={startDiff}>⇄ Compare selected {checked.length?`(${checked.length})`:''}</button></div>
+    <p className="muted"><span role="status">{ordered.length} of {runs.length} loaded runs. {hiddenChecked>0&&<>{hiddenChecked} selected for comparison {hiddenChecked===1?'is':'are'} hidden by filters.</>}</span>{hasFilters&&<> <button onClick={clearFilters}>Clear filters</button></>}</p>
+   </>}
+   {!runs.length?<div className="empty-state"><div className="empty-icon">▤</div><h2>No runs recorded</h2><p>Your project is ready. Upload a JSON run or configure an OTLP JSON exporter to send its first trace.</p><button className="primary" onClick={()=>setView('setup')}>Open setup →</button></div>:
+    !ordered.length?<div className="empty-state"><h2>No matching runs</h2><p>Try a different search or lifecycle, or clear the filters above.</p></div>:
+    <div className="table-scroll"><table><thead><tr><th><span className="sr-only">Select</span></th><th>STARTED</th><th>TASK / TRACE</th><th>LIFECYCLE</th><th>NODES</th><th>TOOLS</th><th>UNPAIRED</th><th>MODEL</th><th></th></tr></thead><tbody>{ordered.map(r=><tr key={r.id}><td><input type="checkbox" aria-label={`Select run ${r.traceId}`} checked={checked.includes(r.id)} onChange={e=>setChecked(v=>e.target.checked?[...v,r.id].slice(-2):v.filter(x=>x!==r.id))}/></td><td className="mono muted nowrap">{fmt(r.createdAt)}</td><td><button className="row-link" onClick={()=>openRun(r.id)}>{short(r.taskDigest,74)}</button><div className="sub mono">{short(r.traceId,26)} · task {r.taskHash.slice(0,8)}</div></td><td><span className={'pill '+(r.status==='finalized'?'ok':'pending')}>{r.status}</span></td><td className="mono">{r.nodeCount}</td><td className="mono">{r.toolCount}</td><td>{r.dneCount?<span className="pill danger">{r.dneCount} unpaired</span>:<span className="muted">—</span>}</td><td className="mono muted">{short(r.model,18)}</td><td><button className="icon-button" aria-label="Open trace" onClick={()=>openRun(r.id)}>↗</button></td></tr>)}</tbody></table></div>}
+  </>}
+ </div>}
  {current&&view==='tree'&&detail&&<div className="trace-page"><div className="trace-head"><div><div className="back" onClick={()=>setView('runs')}>← All runs</div><h1>{short(detail.run.taskDigest,100)}</h1><div className="meta mono">TRACE {detail.run.traceId} <span>·</span> {fmt(detail.run.createdAt)} <span>·</span> {detail.run.framework}</div></div><div className="head-actions">{detail.run.status==='pending'&&<button className="primary" disabled={busy} onClick={()=>act({action:'finalize',projectId,id:detail.run.id})}>Finalize run</button>}<a className="button" href={'/api/workspace?action=export&id='+encodeURIComponent(detail.run.id)}>↓ Export JSON</a></div></div>{detail.run.status==='pending'&&<div className="banner warning">This trace is pending. Missing-span warnings are withheld until you finalize after all batches arrive.</div>}<div className="trace-summary"><span>{detail.spans.length} spans</span><span>{detail.spans.filter(x=>x.kind==='tool').length} tools</span><span className={detail.analysis.missing.length?'red':''}>{detail.analysis.missing.length} unpaired declarations</span><span>{detail.spans.filter(x=>x.status==='error').length} errors</span></div><div className="trace-layout"><div className="tree-panel" ref={treePanel}><div className="panel-label">RECORDED SPAN TREE <span>↑ ↓ / J K to navigate</span></div><p className="meta">Recorded parent links; peers sorted by span ID, not execution time.</p>
  <div className={findStyles.bar}>
   <label htmlFor="find-spans">Find recorded spans</label>
