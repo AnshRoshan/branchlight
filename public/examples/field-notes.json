@@ -1,0 +1,32 @@
+{
+  "traceId": "example-field-notes-v1",
+  "input": "Find the field note for a silver birch leaf.",
+  "steps": [
+    {
+      "id": "field-run",
+      "name": "Field notebook",
+      "operation": "invoke_agent"
+    },
+    {
+      "id": "plan",
+      "parentId": "field-run",
+      "name": "Choose lookup tools",
+      "operation": "chat",
+      "output": {
+        "tool_calls": [
+          { "id": "call-index", "function": { "name": "search_index", "arguments": "{\"query\":\"silver birch\"}" } },
+          { "id": "call-note", "function": { "name": "read_note", "arguments": "{\"entry\":\"birch\"}" } }
+        ]
+      }
+    },
+    {
+      "id": "lookup",
+      "parentId": "field-run",
+      "name": "Search the index",
+      "operation": "execute_tool",
+      "toolName": "search_index",
+      "callId": "call-index",
+      "output": { "entries": ["birch"] }
+    }
+  ]
+}

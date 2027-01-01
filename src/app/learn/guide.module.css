@@ -1,0 +1,34 @@
+.header { border-bottom: 1px solid var(--line); }
+.nav, .guide { max-width: 64rem; margin-inline: auto; padding-inline: clamp(1.1rem, 5vw, 3rem); }
+.nav { min-height: 4.2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.home { font-size: 1.25rem; font-weight: 700; letter-spacing: -.04em; color: var(--text); }
+.guide { padding-block: clamp(2.5rem, 8vw, 5rem); }
+.kicker, .boundary, .trace figcaption { font: 600 .86rem/1.6 ui-monospace, monospace; }
+.kicker { margin-bottom: .8rem; color: var(--blue); letter-spacing: .09em; text-transform: uppercase; }
+.kicker span { margin-inline: .45em; color: var(--muted); }
+.guide h1 { font-size: clamp(2.55rem, 6vw, 4.75rem); line-height: 1.03; margin-bottom: 1rem; }
+.lead { font-size: 1.22rem; max-width: 41rem; }
+.boundary { color: var(--green); margin-block: 1rem 2.6rem; }
+.section { border-top: 1px solid var(--line); padding-block: 2rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: clamp(1.1rem, 4.5vw, 3.2rem); }
+.heading h2 { font-size: 1.6rem; line-height: 1.2; margin-bottom: .7rem; }
+.heading p:last-child { margin: 0; line-height: 1.7; }
+.trace, .evidence details, .try details { background: var(--surface); border: 1px solid var(--line); border-radius: .45rem; }
+.trace { margin: 0; align-self: start; }
+.trace figcaption { padding: .85rem 1rem; border-bottom: 1px solid var(--line); color: var(--muted); }
+.trace figcaption span { display: block; color: var(--text); font: 600 1.04rem/1.5 system-ui, sans-serif; }
+.trace ol { list-style: none; margin: 0; padding: .8rem 1rem; }
+.trace li { display: flex; align-items: baseline; gap: .6rem; padding: .42rem 0; }
+.trace code { display: block; color: var(--muted); }
+.trace .child { padding-inline-start: 1.15rem; }
+.mark { color: var(--blue); }
+.evidence details + details { margin-top: .55rem; }
+.guide summary { cursor: pointer; padding: .9rem 1rem; color: var(--text); }
+.guide summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.evidence summary span { display: block; font-size: .88rem; color: var(--muted); margin-left: 1.1rem; }
+.evidence details p { margin: 0; padding: 0 1rem 1rem; }
+.evidence strong { color: var(--text); }
+.note { margin-block: .8rem 0; font-size: .92rem; }
+.try pre { margin: 0 .8rem .8rem; }
+.try ol { padding-inline-start: 1.4rem; list-style: decimal; margin-block: .8rem 0; }
+.try li + li { margin-top: .55rem; }
+@media (max-width: 42rem) { .section { grid-template-columns: minmax(0, 1fr); } }
