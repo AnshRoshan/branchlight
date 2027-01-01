@@ -1,0 +1,8 @@
+.bar { margin: 0 14px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 8px; }
+.bar label { font-weight: 600; font-size: 13px; }
+.bar input { width: 100%; min-width: 0; }
+.note { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.actions button { font-size: 12px; padding: 5px 9px; }
+.mark { font-size: 10px; border: 1px solid currentColor; border-radius: 3px; padding: 1px 4px; flex-shrink: 0; }
+.empty { margin: 0 14px; padding: 12px; border: 1px dashed var(--line); }
