@@ -49,6 +49,8 @@ Use a fresh fictional project and the bundled `tests/fixtures/run-a.json` and `t
 
 ### Second-wave demo: choose the route that matches your file
 
+- [ ] Start at [the local landing page](http://127.0.0.1:3000/). Follow the links to [the first trace guide](http://127.0.0.1:3000/learn), [import preflight](http://127.0.0.1:3000/preflight), [recorded timing](http://127.0.0.1:3000/timing), [diagnostic report](http://127.0.0.1:3000/report) and [diagnostic comparison](http://127.0.0.1:3000/report/compare) without signing in. Verify local tools are distinguished from the stored-run console and the reduced report is not presented as anonymous.
+
 | Starting point | Local route and expected result |
 |---|---|
 | Raw `steps` or OTLP `resourceSpans` JSON | **`/preflight`**: use either example or choose a file up to 1 MiB. A repeated span ID in one OTLP trace is counted as a repeat, not as another unique span. A raw step-ID collision needs attention. No run is created. Recognized shape does not promise successful ingestion. |
@@ -90,11 +92,11 @@ The combined rehearsal included this checklist at `80b8f178`; the later document
 
 ### Integration and remaining checks
 
-PRs were separate/unmerged when this checklist was prepared. For an approved integration, include #1 before #11 (the tree is stacked on the evidence changes) and #2 before #9 (the quality gate is stacked on the lockfile). #8, #10, #12 and #13 are independent branches based on main. Check current refs, dependencies and overlap before qualifying any candidate.
+The original PRs were separate/unmerged when the earlier checklist was prepared. The integration included #1 before #11 (the tree is stacked on the evidence changes) and #2 before #9 (the quality gate is stacked on the lockfile). The branch dependency and source manifests below are historical records; check current refs, dependencies and overlap when qualifying a new candidate.
 
 The [standalone hosted workflow on #9](https://github.com/AnshRoshan/branchlight/actions/runs/53140593866) passed installation, types, tests and production build, but failed lint on two pre-existing React lifecycle findings on the isolated #2 base. #1 contains the corresponding fixes, and lint passed in the local combined rehearsal. Do not disable rules or call the standalone hosted run green; rerun the gate against the actual integrated SHA and verify the expected feature set. Record any source changes since the tested overlay and repeat the affected acceptance checks (including full local HTTP/browser checks when appropriate).
 
-**Nonblocking usability follow-up after integration:** [#13](https://github.com/AnshRoshan/branchlight/pull/13) documents the local `/report` route and this checklist provides the direct path. Make the report easier to discover beside the console's full JSON export or from navigation after the tree/console changes are integrated. Keep full export and local projection visibly distinct; never add automatic sharing.
+**Local tool discoverability:** the landing-page links and the route checklist above distinguish a console full export, a local diagnostic projection and a comparison of diagnostic v1 reports. Keep those operations visibly distinct; never add automatic sharing.
 
 A release record should identify the exact integrated commit, dependency install and platform, test counts, genuine browser steps, pass/fail status and untested limits. A passing local overlay does not replace this integrated commit's own hosted quality result.
 
@@ -134,6 +136,17 @@ The final local rehearsal combined the following specific GitHub heads. This is 
 - **Real local persistence and HTTP:** A fresh disposable PostgreSQL 18.6 database and production Next server on loopback passed all **19** updated HTTP journeys, including the JSON receiver contract above. The separate raw-step rejection/no-partial-write/replay regression also passed.
 - **Browser:** Chromium went from fictional signup/project and raw upload to Find in a stored run, full console export, timing and diagnostic projection/comparison, `/learn`, and sign-out. It distinguished a 5 ns extent from a 1 ns child offset, zero/missing/reversed intervals, and confirmed reordered equivalent reports produced zero aggregate deltas. An unsupported v2 replacement cleared the result. No page errors or post-load network requests were observed during local file inspection.
 - The included #10 was `ddef12ec`. This later checklist edit records results and changes no application/test code. Retest the **actual** integrated commit, including the hosted quality gate, before release.
+
+### Integrated commit qualification
+
+The actual merged [commit `e999f2b4d5bb4733e649f9f3ff70d2a519d4c5bf`](https://github.com/AnshRoshan/branchlight/commit/e999f2b4d5bb4733e649f9f3ff70d2a519d4c5bf), containing all thirteen PRs above, was qualified directly from a fresh checkout:
+
+- **Hosted:** the [Code quality push run 53144958223](https://github.com/AnshRoshan/branchlight/actions/runs/53144958223) completed successfully on that exact SHA.
+- **Local:** fresh frozen install (390 packages), 59/59 focused unit cases with zero skips, and a production build with 14/14 static-generation entries passed.
+- **Persistence and HTTP:** production Next on loopback with a fresh disposable PostgreSQL 18.6 database passed all 19 synthetic HTTP journeys and the separate raw-upload no-partial-write/corrected-upload/replay regression.
+- **Chromium:** fictional signup, project creation, raw upload, tree and keyboard inspector, stored-run Find, full export to local diagnostic report, raw and OTLP preflight, recorded timing including 5 ns extent and invalid intervals, diagnostic comparison (including equivalent report reorder and invalid replacement), first trace guide, and logout passed. No page errors or post-load network requests were observed in preflight, timing or diagnostic comparison file operations.
+
+The application and test sources matched the thirteen-PR overlay; its sole tracked-file difference was this checklist. These results qualify the linked commit, not later changes. Recheck the exact candidate after subsequent edits. The verification used fictional inputs only; no production deployment, real trace, vendor SDK certification or live customer data was involved.
 
 ## Local-only release boundary
 

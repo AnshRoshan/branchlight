@@ -12,7 +12,21 @@ Requirements: Node.js 24+ (native TypeScript tests), PostgreSQL, npm. Run on a t
 4. `npm run dev` and open http://localhost:3000.
 5. Create an account, project, and copy the one-time ingest key. Under Setup, upload a JSON file or configure your exporter.
 
-Production check: `npx next typegen && npm exec tsc -- --noEmit --pretty false && npm run lint && npm test && npm run build`. The platform preview uses `build_and_start`; local production server can be started with `npm run start` after a build.
+Production check (with the local environment configured): `npm exec --no -- next typegen && npm run typecheck && npm run lint && node --test "tests/**/*.test.{ts,mts,js,mjs}" && npm run build`. The platform preview uses `build_and_start`; local production server can be started with `npm run start` after a build.
+
+## Choose a local tool
+
+Open Branchlight on your local machine. The [landing page](http://127.0.0.1:3000/) links these routes; no account or project is needed for any of the following:
+
+| Local route | Starting point |
+|---|---|
+| [First trace guide](http://127.0.0.1:3000/learn) | A fictional walkthrough and downloadable sample trace |
+| [Import preflight](http://127.0.0.1:3000/preflight) | Raw or OTLP JSON shape check before ingestion |
+| [Recorded span timing](http://127.0.0.1:3000/timing) | Full run JSON export or fictional timed example |
+| [Diagnostic report](http://127.0.0.1:3000/report) | Full run JSON export; creates a reduced diagnostic v1 JSON for local review |
+| [Compare diagnostic reports](http://127.0.0.1:3000/report/compare) | Two diagnostic v1 reports; compares aggregate counts |
+
+The four file tools read selected files in the tab after loading and do not upload files or write to the database. A reduced diagnostic report is not anonymization. Use the signed-in [console](http://127.0.0.1:3000/app) for actual ingestion, stored runs, full exports and comparisons of recorded spans.
 
 ## Ingest
 
@@ -26,7 +40,9 @@ Caps: 1 MB and 200 spans per request; 500 spans per run; 60 ingest requests/minu
 
 ## Tests
 
-`npm test` runs pure classifier/diff assertions. With the app running on localhost:3000, `node tests/smoke.mjs` drives the real HTTP journeys and writes sanitized responses to the local ignored `context/http-evidence.json` (the test creates that directory). Synthetic fixtures under `tests/fixtures/` are test inputs only, not recorded vendor SDK certification and not loaded by the shipped app. No seed data is required.
+`npm test` runs the core classifier/diff assertions. Use the explicit Node.js 24 test glob above to run all focused unit and CLI suites. With the app running on localhost:3000, `node tests/smoke.mjs` drives the real HTTP journeys and writes sanitized responses to the local ignored `context/http-evidence.json` (the test creates that directory). Synthetic fixtures under `tests/fixtures/` are test inputs only, not recorded vendor SDK certification and not loaded by the shipped app. No seed data is required.
+
+The integrated commit [`e999f2b4`](https://github.com/AnshRoshan/branchlight/commit/e999f2b4d5bb4733e649f9f3ff70d2a519d4c5bf) passed the [hosted Code quality gate](https://github.com/AnshRoshan/branchlight/actions/runs/53144958223), 59 unit cases and a synthetic local production rehearsal with PostgreSQL (19 HTTP journeys, separate raw-upload regression, and Chromium acceptance checks). These are results for that exact commit, not for every future revision or a production deployment. See the [release checklist](docs/release-checklist.md#integrated-commit-qualification) for scope and rerun instructions.
 
 ## Deployment boundary
 
@@ -34,4 +50,4 @@ Deploy with a Node-compatible Next.js host and PostgreSQL. Set `DATABASE_URL` an
 
 ## Source snapshot and status
 
-This is a standalone preview derived from the bounded Branchlight prototype, not the larger experimental hosted product. The source contains no provider traffic, external integrations, real trace data or past run logs. The bundled two run fixtures are fictional. Do not upload live secrets or confidential prompts. Run `npm test` for deterministic structural tests; the web/DB journey needs a disposable local PostgreSQL installation. Findings are about recorded spans rather than proof of execution or non-execution.
+This is a standalone preview derived from the bounded Branchlight prototype, not the larger experimental hosted product. The source contains no provider traffic, external integrations, real trace data or past run logs. The bundled examples and test fixtures are fictional. Do not upload live secrets or confidential prompts. Run `npm test` for deterministic structural tests; the web/DB journey needs a disposable local PostgreSQL installation. Findings are about recorded spans rather than proof of execution or non-execution.
