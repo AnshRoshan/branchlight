@@ -1,0 +1,23 @@
+.wrap { max-width: 65rem; margin: auto; padding: 2rem clamp(.9rem, 4vw, 3rem) 4rem; }
+.wrap header { padding: 2.5rem 0 1rem; }
+.wrap h1 { margin: .45rem 0 .8rem; font-size: clamp(2rem, 5vw, 3rem); }
+.wrap p { max-width: 72ch; }
+.eyebrow { font-size: .8rem; color: var(--blue); letter-spacing: .12em; font-weight: 650; }
+.panel { border: 1px solid var(--line); border-radius: .65rem; margin: .8rem 0; background: var(--surface); padding: clamp(.8rem, 3vw, 1.6rem); }
+.file { display: grid; gap: .4rem; font-weight: 650; margin: 1rem 0; }
+.file input { max-width: 100%; }
+.option { display: flex; align-items: flex-start; gap: .45rem; max-width: 70ch; }
+.actions, .summary { display: flex; flex-wrap: wrap; gap: .65rem; margin: 1rem 0; }
+.panel .notice { margin: .7rem 0 0; color: var(--blue); }
+.summary div { min-width: 10rem; border-left: 2px solid var(--blue); padding: .3rem .8rem; }
+.summary dt { color: var(--muted); } .summary dd { font: 600 1.3rem ui-monospace, monospace; margin: 0; overflow-wrap: anywhere; }
+.scroller { overflow-x: auto; max-width: 100%; }
+.scroller:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table caption { text-align: left; color: var(--muted); padding-bottom: .6rem; }
+.table td,.table th { padding: .55rem; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.table td:last-child { min-width: 12rem; }
+.track { position: relative; height: 1rem; border-inline: 1px solid var(--line); background: var(--raised); }
+.bar,.point { position: absolute; top: .1rem; height: .8rem; background: var(--blue); border-radius: .2rem; }
+.bar { min-width: 1px; } .point { width: 3px; transform: translateX(-50%); background: var(--amber); }
+.notes { margin-top: 1.6rem; }
