@@ -51,21 +51,41 @@ Record exact failing steps, if any. Stop the app and database processes you star
 
 ## 4. Dependency and verification evidence
 
-These are branch-specific results reported in the linked PR descriptions, not this document's own test run:
+### Individual PR snapshots
 
-| PR | Reported tested scope | Still required for combined candidate |
-|---|---|---|
-| [#1 — evidence semantics and console lifecycle](https://github.com/AnshRoshan/branchlight/pull/1), `9618744` | 17 unit tests, lint/type/build, 19 synthetic production HTTP journeys on disposable PostgreSQL, and local Chromium interaction/regressions | Frozen-dependency integrated qualification |
-| [#2 — reproducible npm resolution](https://github.com/AnshRoshan/branchlight/pull/2), `a19a957` | Clean frozen Windows install/type/build and 4 baseline unit cases; separate static checks and cloud baseline unit checks | Integrated lint/build, complete tests, database and browser acceptance |
-| [#8 — raw input fidelity](https://github.com/AnshRoshan/branchlight/pull/8), `bae6f80` | 10 unit cases, focused lint/typecheck, build, 18 baseline HTTP journeys plus opt-in raw-upload regression on disposable PostgreSQL | Combined acceptance |
-| [#9 — quality gate](https://github.com/AnshRoshan/branchlight/pull/9), `5143a45` | Local Linux compatibility check of #1 source with #2 lockfile: frozen install, 17 tests, typegen/typecheck/lint/build. Proposed hosted gate depends on #2. | Gate on exact combined candidate, plus separate database/browser acceptance |
-| [#11 — parent-first tree](https://github.com/AnshRoshan/branchlight/pull/11), `2ed7398` | 23 unit cases, lint/type/build, local Chromium with synthetic intercepted responses, same-run retention and project-scope reset | Combined acceptance with real disposable database |
-| [#12 — first trace guide](https://github.com/AnshRoshan/branchlight/pull/12), `2e401ba` | 6 unit cases, focused lint/build, Chromium keyboard and download checks at three viewports | Combined acceptance, including optional fixture upload |
-| [#13 — local diagnostic report](https://github.com/AnshRoshan/branchlight/pull/13), `22664f8` | 9 unit/CLI cases, typegen/typecheck/focused lint/build, offline Chromium preview/download at desktop/mobile size | Combined acceptance, including full synthetic console export as report input |
+The linked PR descriptions report these separate checks; they do not by themselves qualify a combined commit.
 
-These PRs were separate/unmerged when this checklist was prepared. For an approved integration, include #1 before #11 (the tree is stacked on the evidence changes) and #2 before #9 (the quality gate is stacked on the lockfile). #8, #10, #12 and #13 are independent branches based on main. Check current refs, dependencies, overlap and review status before integrating or qualifying any candidate; do not assume this snapshot is current. The branch-specific and partial integrated checks do not exercise a live provider.
+| PR and tested head | Reported tested scope |
+|---|---|
+| [#1 — evidence semantics and console lifecycle](https://github.com/AnshRoshan/branchlight/pull/1), `96187441` | 17 unit tests, lint/type/build, 19 synthetic production HTTP journeys on disposable PostgreSQL, and local Chromium interaction/regressions |
+| [#2 — reproducible npm resolution](https://github.com/AnshRoshan/branchlight/pull/2), `a19a9577` | Clean frozen Windows install/type/build and 4 baseline unit cases; separate static checks and cloud baseline unit checks |
+| [#8 — raw input fidelity](https://github.com/AnshRoshan/branchlight/pull/8), `bae6f80b` | 10 unit cases, focused lint/typecheck, build, 18 baseline HTTP journeys plus opt-in raw-upload regression on disposable PostgreSQL |
+| [#9 — quality gate](https://github.com/AnshRoshan/branchlight/pull/9), `5143a45b` | Local Linux compatibility check of #1 source with #2 lockfile: frozen install, 17 tests, typegen/typecheck/lint/build. Proposed hosted gate depends on #2. |
+| [#10 — release checklist](https://github.com/AnshRoshan/branchlight/pull/10), `80b8f178` | Standalone documentation only; exact content/readback and dependency/command references checked |
+| [#11 — parent-first tree](https://github.com/AnshRoshan/branchlight/pull/11), `2ed73983` | 23 unit cases, lint/type/build, local Chromium with synthetic intercepted responses, same-run retention and project-scope reset |
+| [#12 — first trace guide](https://github.com/AnshRoshan/branchlight/pull/12), `2e401ba5` | 6 unit cases, focused lint/build, Chromium keyboard and download checks at three viewports |
+| [#13 — local diagnostic report](https://github.com/AnshRoshan/branchlight/pull/13), `22664f83` | 9 unit/CLI cases, typegen/typecheck/focused lint/build, offline Chromium preview/download at desktop/mobile size |
 
-A release record should identify the exact commit, dependency install and platform, test counts, genuine browser steps, pass/fail status and untested limits. Do not mark combined acceptance complete just because the individual PRs passed.
+### Combined local qualification (passing)
+
+The [QA rehearsal recorded in #9](https://github.com/AnshRoshan/branchlight/pull/9) tested a disposable local overlay of **all eight exact PR snapshots above** without merging any remote refs. This is passing evidence for those combined sources, not a hosted result for a single merged Git commit.
+
+- Linux, Node 24.24.0 / npm 11.21.3: fresh frozen dependency installation (390 packages), Next type generation, TypeScript typecheck and lint all passed. **36/36 unit tests**, no skips; production build and static generation **11/11 pages** passed.
+- Fresh disposable loopback PostgreSQL 18.6, production Next server: **19/19 baseline HTTP journeys**, plus the separate opt-in raw-upload/no-partial-write/replay regression passed.
+- Chromium on that production server: fictional signup/project creation, raw upload, parent-before-child despite reversed recorded input order, keyboard-driven inspector, full synthetic console export into the local `/report` preview (original synthetic IDs and names absent), `/learn` disclosure, and sign-out passed; no page errors.
+- Local test services were stopped after verification. No production database, confidential trace, hosted deployment or external model/tool execution was involved.
+
+The combined rehearsal included this checklist at `80b8f178`; the later documentation-only revision adds the reported results without changing the verified application or test sources.
+
+### Integration and remaining checks
+
+PRs were separate/unmerged when this checklist was prepared. For an approved integration, include #1 before #11 (the tree is stacked on the evidence changes) and #2 before #9 (the quality gate is stacked on the lockfile). #8, #10, #12 and #13 are independent branches based on main. Check current refs, dependencies and overlap before qualifying any candidate.
+
+The [standalone hosted workflow on #9](https://github.com/AnshRoshan/branchlight/actions/runs/53140593866) passed installation, types, tests and production build, but failed lint on two pre-existing React lifecycle findings on the isolated #2 base. #1 contains the corresponding fixes, and lint passed in the local combined rehearsal. Do not disable rules or call the standalone hosted run green; rerun the gate against the actual integrated SHA and verify the expected feature set. Record any source changes since the tested overlay and repeat the affected acceptance checks (including full local HTTP/browser checks when appropriate).
+
+**Nonblocking usability follow-up after integration:** [#13](https://github.com/AnshRoshan/branchlight/pull/13) documents the local `/report` route and this checklist provides the direct path. Make the report easier to discover beside the console's full JSON export or from navigation after the tree/console changes are integrated. Keep full export and local projection visibly distinct; never add automatic sharing.
+
+A release record should identify the exact integrated commit, dependency install and platform, test counts, genuine browser steps, pass/fail status and untested limits. A passing local overlay does not replace this integrated commit's own hosted quality result.
 
 ## Local-only release boundary
 
