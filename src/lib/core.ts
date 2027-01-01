@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { otlpResourceGroups } from './otlp-envelopes.ts';
 export type SpanInput={spanId:string;parentSpanId?:string|null;name:string;operation:string;kind:string;toolName?:string|null;callId?:string|null;model?:string|null;startTime?:string|null;endTime?:string|null;status?:string;attributes:Record<string,unknown>;output?:unknown;traceId?:string};
 type Obj=Record<string,unknown>;
 const obj=(v:unknown):Obj=>v && typeof v==='object' && !Array.isArray(v)?v as Obj:{};
@@ -9,37 +10,11 @@ const value=(v:unknown):unknown=>{const o=obj(v);return o.stringValue??o.intValu
 const attrs=(v:unknown):Obj=>Object.fromEntries(arr(v).map(x=>[str(obj(x).key),value(obj(x).value)]).filter(x=>x[0]));
 export const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
 export const taskHash=(v:string)=>hash(v.toLowerCase().replace(/\d+/g,'').replace(/\s+/g,' ').trim());
-/** OTLP repeated fields may be omitted when empty, but a malformed wrapper is not an empty export. */
-function otlpObject(value:unknown,label:string):Obj{
- if(!value||typeof value!=='object'||Array.isArray(value))throw new Error(label+' must be an object');
- return value as Obj;
-}
-function otlpChildren(parent:Obj,field:string,label:string,metadata:string[]=[]):unknown[]{
- const children=parent[field];
- if(children===undefined){
-  // Do not silently acknowledge a raw upload, saved report, or misplaced span list.
-  if(Object.keys(parent).some(key=>!metadata.includes(key)))throw new Error(label+' is missing '+field+'[]');
-  return [];
- }
- if(!Array.isArray(children))throw new Error(label+'.'+field+' must be an array');
- return children;
-}
 export function normalizeOtlp(input:unknown):SpanInput[]{
- const envelope=otlpObject(input,'OTLP trace request');
- if('steps' in envelope)throw new Error('Raw steps belong on the raw ingest endpoint');
- const resources=otlpChildren(envelope,'resourceSpans','OTLP trace request');
  const rows:SpanInput[]=[];
- for(const [ri,r] of resources.entries()){
-  const path='resourceSpans['+ri+']', resource=otlpObject(r,path);
-  if('scopeSpans' in resource&&'instrumentationLibrarySpans' in resource)throw new Error(path+' must use only one scope list');
-  const field='instrumentationLibrarySpans' in resource?'instrumentationLibrarySpans':'scopeSpans';
-  const scopes=otlpChildren(resource,field,path,['resource','schemaUrl']);
-  const ra=attrs(resource.resource===undefined?undefined:otlpObject(resource.resource,path+'.resource').attributes);
-  for(const [si,scope] of scopes.entries()){
-   const scopePath=path+'.'+field+'['+si+']', group=otlpObject(scope,scopePath);
-   if(group.scope!==undefined)otlpObject(group.scope,scopePath+'.scope');
-   if(group.instrumentationLibrary!==undefined)otlpObject(group.instrumentationLibrary,scopePath+'.instrumentationLibrary');
-   const items=otlpChildren(group,'spans',scopePath,['scope','instrumentationLibrary','schemaUrl']);
+ for(const group of otlpResourceGroups(input)){
+  const ra=attrs(group.attributes);
+  for(const items of group.spanLists){
    for(const item of items){
  const s=obj(item), a={...ra,...attrs(s.attributes)}; const op=str(a['gen_ai.operation.name']??a['gen_ai.operation']??s.name).split(' ')[0];
  const toolName=str(a['gen_ai.tool.name']??a['tool.name']??(op==='execute_tool'?str(s.name).replace(/^execute_tool\s*/,''):''));
