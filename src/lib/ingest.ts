@@ -1,7 +1,8 @@
 import { db } from '@/db';
 import { projects,runs,spans } from '@/db/schema';
 import { eq,and,sql } from 'drizzle-orm';
-import { normalizeOtlp,normalizeRaw,taskHash,SpanInput } from '@/lib/core';
+import { normalizeOtlp,taskHash,SpanInput } from '@/lib/core';
+import { normalizeRawUpload } from '@/lib/raw-step-validation';
 import { boundedJson,fail,keyHash,ownedProject,sameOrigin,session,uid } from '@/lib/server';
 const hits=new Map<string,{count:number;until:number}>();
 export async function ingest(request:Request,mode:'raw'|'otlp'){
@@ -12,7 +13,7 @@ export async function ingest(request:Request,mode:'raw'|'otlp'){
   if(!project)return fail('unauthorized','Use a valid project ingest key (Bearer) or sign in for raw upload.',401);
   const rate=hits.get(project.id);if(rate&&rate.until>Date.now()&&rate.count>=60)return fail('rate_limited','Maximum 60 ingest requests per minute per project.',429);hits.set(project.id,{count:rate&&rate.until>Date.now()?rate.count+1:1,until:Date.now()+60000});
   let input:unknown;try{input=await boundedJson(request)}catch(e){return fail('invalid_payload',e instanceof Error?e.message:'Invalid JSON',String(e).includes('1 MB')?413:400)}
-  let parsed:SpanInput[];try{parsed=mode==='otlp'?normalizeOtlp(input):normalizeRaw(input)}catch(e){return fail('invalid_payload',e instanceof Error?e.message:'Invalid trace',400)}
+  let parsed:SpanInput[];try{parsed=mode==='otlp'?normalizeOtlp(input):normalizeRawUpload(input)}catch(e){return fail('invalid_payload',e instanceof Error?e.message:'Invalid trace',400)}
   if(parsed.length>200)return fail('too_many_spans','Maximum 200 spans per request. Reduce exporter batch size.',413);
   const grouped=new Map<string,SpanInput[]>();const fallbackTrace=String((input as Record<string,unknown>).traceId??uid());for(const s of parsed){const trace=s.traceId??fallbackTrace;if(!grouped.has(trace))grouped.set(trace,[]);grouped.get(trace)!.push(s)}
   const first=mode==='raw'?String((input as Record<string,unknown>).input??''):'';
