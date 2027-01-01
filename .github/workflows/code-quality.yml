@@ -1,0 +1,42 @@
+name: Code quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Importing the server schema requires a URL, not an active DB.
+      # Port 1 is intentionally not a database service. No credentials.
+      DATABASE_URL: postgresql://127.0.0.1:1/branchlight_build_only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install reviewed lockfile without package lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Generate Next route types
+        run: npm exec --no -- next typegen
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Run synthetic unit tests
+        run: node --test 'tests/**/*.test.{ts,mts,js,mjs}'
+      - name: Build production bundle
+        run: npm run build
+      - name: Lint
+        run: npm run lint
